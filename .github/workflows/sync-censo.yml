@@ -19,8 +19,14 @@ jobs:
     steps:
       # Evita que GitHub desactive el cron por inactividad (ya ocurrió el 26-oct-2026: los datos
       # quedaron congelados 11 días). Volver a habilitarlo reinicia el contador de 60 días.
+      # No es bloqueante: el 25-nov-2026 la API de GitHub devolvió una respuesta vacía
+      # ("unexpected end of JSON input") y eso impidió que corriera la sincronización.
+      # Basta con que este paso funcione alguna vez en 60 días; se reintenta una vez.
       - name: Mantener activo el cron
-        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/sync-censo.yml/enable"
+        continue-on-error: true
+        run: |
+          URL="repos/${GITHUB_REPOSITORY}/actions/workflows/sync-censo.yml/enable"
+          gh api -X PUT "$URL" || { sleep 5; gh api -X PUT "$URL"; }
         env:
           GH_TOKEN: ${{ github.token }}
       # Llama a la Edge Function censo-sync (misma lógica que el botón manual de la app).
